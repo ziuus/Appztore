@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShieldCheck, Activity, Terminal, ChevronDown, ChevronUp } from "lucide-react";
+import { ShieldCheck, Activity, Terminal, ChevronDown, ChevronUp, AlertCircle } from "lucide-react";
 import type { InstallState } from "../../types";
 
 interface InstallProgressProps {
@@ -28,13 +28,19 @@ export const InstallProgress = ({ installState, theme }: InstallProgressProps) =
             <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#2E6F40] to-[#68BA7F] flex items-center justify-center shadow-lg shrink-0">
               {installState.progress === 100 ? (
                 <ShieldCheck className="h-6 w-6 text-black" />
+              ) : installState.step === "Installation blocked" ? (
+                <AlertCircle className="h-6 w-6 text-black" />
               ) : (
                 <Activity className="h-6 w-6 text-black animate-pulse" />
               )}
             </div>
             <div className="flex-1 min-w-0">
               <h4 className="font-black text-sm truncate">
-                {installState.progress === 100 ? "Installation Complete" : "Installing Application"}
+                {installState.progress === 100
+                  ? "Installation Complete"
+                  : installState.step === "Installation blocked"
+                    ? "Installation Blocked"
+                    : "Installing Application"}
               </h4>
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest truncate">
                 {installState.step}

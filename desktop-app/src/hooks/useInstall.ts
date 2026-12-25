@@ -93,11 +93,29 @@ export const useInstall = (
       });
 
       if (!validateRes.ok) {
-        const errJson = await validateRes.json();
-        throw new Error(errJson.error || "Command safety validation failed");
+        throw new Error(`Backend validation rejected the request (HTTP ${validateRes.status})`);
       }
-    } catch (err: any) {
-      console.warn("Backend install validation notice:", err.message);
+
+      const validation = await validateRes.json();
+      if (
+        validation?.status !== "validated" ||
+        validation.app_id !== installPayload.app_id ||
+        validation.install_command !== installPayload.install_command
+      ) {
+        throw new Error("Backend did not validate this exact installation command");
+      }
+    } catch (err: unknown) {
+      const detail = err instanceof Error ? err.message : "Validation unavailable";
+      const message = `[ERROR] ${detail}. No installation was started. Check the backend and retry.`;
+      console.warn("Backend install validation failed:", detail);
+      setInstallState({
+        id: app.id,
+        step: "Installation blocked",
+        progress: 0,
+        logs: [message],
+        currentLog: message,
+      });
+      return;
     }
 
     // 2. Fetch AI Insights only if user has an API key configured
