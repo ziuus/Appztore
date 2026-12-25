@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
+    "test:install-validation": "node --test tests/install-validation.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
