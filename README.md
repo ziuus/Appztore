@@ -24,7 +24,7 @@ Linux software installation is often fragmented across multiple package managers
 - **Unified Registry Search:** Query **Pacman**, **AUR (Yay)**, **Flatpak (Flathub)**, **Snapcraft**, and **Docker Hub** simultaneously.
 - **Pure OS Fallback:** Full offline search capability using native system binaries (`pacman -Ss`, `flatpak search`, `yay -Ss`) without requiring external API keys.
 - **Security Audit Scoring:** Automated package safety verification displaying registry verification tiers (Arch Official 95%, Flathub 88%, AUR Community 75%).
-- **Command Injection Guard:** Strict regex-based input sanitization blocking command injection risks (`;&|` operators) prior to `pkexec` / `sudo` execution.
+- **Linux Native Install Policy:** Requires a supported package-manager command shape and a single lexical package/image identifier before process creation. A `pkexec` install must target the permitted Pacman command; arbitrary wrapper arguments are not accepted.
 - **Real-Time Telemetry:** Terminal viewer streaming live stdout output during package installation.
 - **Optional Intent Intelligence:** Optional LiteLLM/Groq integration for natural language intent queries (e.g. *"lightweight terminal file manager with vim bindings"*).
 
@@ -124,12 +124,14 @@ source .venv/bin/activate
 python -m pytest
 ```
 
+The native Linux command-policy unit tests can run without launching a package manager. From the repository root, run `cargo test --manifest-path desktop-app/src-tauri/Cargo.toml install_policy`. They use synthetic command strings only; they do not establish that the listed package managers, privileges, or platforms work on a particular machine.
+
 ---
 
 ## 🛡️ Security Policy
 
 Appztore prioritizes local system security:
-- **No Unsanitized Inputs:** Shell parameters are validated against strict whitelist patterns (`^[a-zA-Z0-9_\-\.\:\/]+$`).
+- **Linux Native Install Admission:** The Tauri Linux installer checks fixed command shapes for Pacman, Yay, Flathub and the existing Docker adapter, not just shell metacharacters. The lower-level command policy is tested without launching any process. This is not package/image authenticity verification, and uninstall operations and other OS installers are outside these tests.
 - **Privilege Separation:** Privileged operations utilize standard Linux `pkexec` prompts without storing passwords in memory.
 - **Local Privacy:** Registry queries remain strictly local unless optional LLM intent resolution is manually enabled.
 

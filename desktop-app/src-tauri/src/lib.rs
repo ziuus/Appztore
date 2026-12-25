@@ -1,4 +1,5 @@
-use std::collections::HashSet;
+mod install_policy;
+use install_policy::validate_install_command;
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
 use tauri::{AppHandle, Emitter};
@@ -237,52 +238,6 @@ async fn uninstall_app(
 fn has_shell_metachars(s: &str) -> bool {
     s.chars()
         .any(|c| matches!(c, ';' | '&' | '|' | '>' | '<' | '`'))
-}
-
-fn validate_install_command(parts: &[&str]) -> Result<(), String> {
-    let mut allowed = HashSet::new();
-    allowed.insert("flatpak");
-    allowed.insert("pacman");
-    allowed.insert("yay");
-    allowed.insert("docker");
-    allowed.insert("pkexec");
-
-    let cmd = parts[0];
-    if cmd == "sudo" {
-        return Err("sudo is not allowed".into());
-    }
-    if !allowed.contains(cmd) {
-        return Err("Command not allowed".into());
-    }
-    if parts.iter().any(|p| has_shell_metachars(p)) {
-        return Err("Invalid characters in command".into());
-    }
-
-    match cmd {
-        "flatpak" => {
-            if parts.len() < 3 || parts[1] != "install" {
-                return Err("Invalid flatpak install command".into());
-            }
-        }
-        "pacman" => {
-            if !parts.iter().any(|p| *p == "-S") {
-                return Err("Invalid pacman install command".into());
-            }
-        }
-        "yay" => {
-            if !parts.iter().any(|p| *p == "-S") {
-                return Err("Invalid yay install command".into());
-            }
-        }
-        "docker" => {
-            if parts.len() < 3 || parts[1] != "run" {
-                return Err("Invalid docker run command".into());
-            }
-        }
-        _ => {}
-    }
-
-    Ok(())
 }
 
 fn validate_uninstall_command(parts: &[&str]) -> Result<(), String> {
