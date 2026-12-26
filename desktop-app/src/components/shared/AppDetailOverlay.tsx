@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Star, Monitor, ShieldCheck, Cpu, Terminal, CheckCircle } from "lucide-react";
+import { X, ShieldAlert, Cpu, Terminal } from "lucide-react";
+import { reportedRegistry } from "../../lib/packageProvenance";
 import type { AppResult } from "../../types";
 import { SpotlightButton } from "./SpotlightButton";
 
@@ -77,18 +78,8 @@ export const AppDetailOverlay = ({
                 <div className="lg:col-span-2 space-y-10">
                   <div className="flex flex-wrap gap-4">
                     <div className="px-6 py-3 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-3">
-                      <Star className="h-5 w-5 text-amber-400 fill-amber-400" />
-                      <span className="text-xl font-black">{selectedApp.rating || 4.8}</span>
-                    </div>
-                    <div className="px-6 py-3 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-3">
-                      <Monitor className="h-5 w-5 text-slate-400" />
-                      <span className="text-xl font-black">{selectedApp.downloads || "10K+"}</span>
-                    </div>
-                    <div className="px-6 py-3 rounded-2xl bg-[#2E6F40]/20 border border-[#68BA7F]/30 flex items-center gap-3">
-                      <ShieldCheck className="h-5 w-5 text-[#68BA7F]" />
-                      <span className="text-sm font-black uppercase tracking-widest text-[#CFFFDC]">
-                        {selectedApp.security_score || 95}% Security Score
-                      </span>
+                      <ShieldAlert className="h-5 w-5 text-slate-400" />
+                      <span className="text-sm font-black">Not audited</span>
                     </div>
                   </div>
 
@@ -105,29 +96,17 @@ export const AppDetailOverlay = ({
                     </p>
                   </div>
 
-                  {/* Deterministic Package Telemetry Audit */}
-                  <div className="p-8 rounded-[32px] bg-gradient-to-br from-[#2E6F40]/10 to-[#68BA7F]/5 border border-[#68BA7F]/20 space-y-4">
+                  {/* Reported package metadata, not an independent audit. */}
+                  <div className="p-8 rounded-[32px] bg-white/5 border border-white/10 space-y-4">
                     <div className="flex items-center gap-4">
-                      <Cpu className="h-7 w-7 text-[#68BA7F]" />
-                      <h4 className="text-xl font-black">Package Audit & Telemetry</h4>
+                      <Cpu className="h-7 w-7 text-slate-400" />
+                      <h4 className="text-xl font-black">Package metadata</h4>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-mono pt-2">
-                      <div className="flex items-center gap-2 text-slate-300">
-                        <CheckCircle className="h-4 w-4 text-emerald-400" />
-                        <span>Command Sanitization: Verified Safe</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-slate-300">
-                        <CheckCircle className="h-4 w-4 text-emerald-400" />
-                        <span>Registry Source: {selectedApp.source || selectedApp.registry}</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-slate-300">
-                        <CheckCircle className="h-4 w-4 text-emerald-400" />
-                        <span>Package Identifier: {selectedApp.package_name || selectedApp.id}</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-slate-300">
-                        <CheckCircle className="h-4 w-4 text-emerald-400" />
-                        <span>Execution Tier: Level {selectedApp.install_tier || 1}</span>
-                      </div>
+                      <span>Command: not audited</span>
+                      <span>Reported registry: {reportedRegistry(selectedApp)}</span>
+                      <span>Package identifier: {selectedApp.package_name || selectedApp.id}</span>
+                      <span>Independent verification: not performed</span>
                     </div>
                   </div>
                 </div>
@@ -148,7 +127,7 @@ export const AppDetailOverlay = ({
                       {isAppInstalled(selectedApp) ? "Installed" : "Install Now"}
                     </SpotlightButton>
                     <p className="text-center text-[10px] font-black text-slate-500 uppercase tracking-widest">
-                      Source: {selectedApp.source || selectedApp.registry}
+                      Reported registry: {reportedRegistry(selectedApp)}
                     </p>
                   </div>
 
@@ -160,7 +139,7 @@ export const AppDetailOverlay = ({
                     <div className="flex justify-between items-center px-4">
                       <span className="text-sm font-bold text-slate-500">Registry</span>
                       <span className="font-black uppercase tracking-wider font-mono text-xs">
-                        {selectedApp.source || selectedApp.registry}
+                        {reportedRegistry(selectedApp)}
                       </span>
                     </div>
                     <div className="flex justify-between items-center px-4">
@@ -170,7 +149,7 @@ export const AppDetailOverlay = ({
                     {selectedApp.install_command && (
                       <div className="pt-4 border-t border-white/10 px-4">
                         <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1.5 mb-2">
-                          <Terminal className="h-3 w-3 text-[#68BA7F]" /> Command
+                          <Terminal className="h-3 w-3 text-[#68BA7F]" /> Suggested command (not audited)
                         </span>
                         <div className="p-3 rounded-xl bg-black/60 font-mono text-[10px] text-emerald-400 break-all border border-white/5">
                           {selectedApp.install_command}

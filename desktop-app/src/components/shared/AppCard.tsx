@@ -1,4 +1,5 @@
-import { Star, Download, ShieldCheck } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
+import { reportedRegistry } from "../../lib/packageProvenance";
 import type { AppResult } from "../../types";
 import { Card } from "../ui/card";
 
@@ -43,29 +44,13 @@ export const AppCard = ({ app, onClick, theme }: AppCardProps) => {
             <h3 className={`font-black text-lg truncate ${theme === "dark" ? "text-[#CFFFDC]" : "text-slate-800"}`}>
               {app.name}
             </h3>
-            <div className="flex items-center gap-1 text-amber-400">
-              <Star className="h-3 w-3 fill-current" />
-              <span className="text-[10px] font-black">{app.rating}</span>
-            </div>
           </div>
           <p className="text-xs text-slate-500 font-bold truncate mb-3 italic">
             by {app.developer}
           </p>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-1.5">
-              <Download className="h-3 w-3 text-slate-500" />
-              <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
-                {app.downloads}
-              </span>
-            </div>
-            {app.source === "verified" && (
-              <div className="flex items-center gap-1.5">
-                <ShieldCheck className="h-3 w-3 text-[#68BA7F]" />
-                <span className="text-[10px] font-black text-[#68BA7F] uppercase tracking-widest">
-                  Verified
-                </span>
-              </div>
-            )}
+          <div className="flex flex-wrap items-center gap-3 text-[10px] font-bold text-slate-500">
+            <span>Reported registry: {reportedRegistry(app)}</span>
+            <span className="flex items-center gap-1"><ShieldAlert className="h-3 w-3" /> Not audited</span>
           </div>
         </div>
       </div>
