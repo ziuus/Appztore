@@ -50,6 +50,10 @@ jobs:
         run: |
           cd desktop-app
           pnpm run lint
+      - name: Test package provenance rendering
+        run: |
+          cd desktop-app
+          pnpm run test:package-provenance
       - name: Build frontend
         run: |
           cd desktop-app

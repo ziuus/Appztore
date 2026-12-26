@@ -15,7 +15,7 @@
 
 ## Overview
 
-Linux software installation is often fragmented across multiple package managers (`pacman`, `yay`, `flatpak`, `snap`, `docker`). **Appztore** acts as a unified control plane for Linux desktop software — enabling intent-based search, multi-registry discovery, security audit scoring, and real-time installation telemetry in one native desktop app.
+Linux software installation is often fragmented across multiple package managers (`pacman`, `yay`, `flatpak`, `snap`, `docker`). **Appztore** acts as a unified control plane for Linux desktop software — enabling intent-based search, multi-registry discovery, reported package metadata, and real-time installation telemetry in one native desktop app.
 
 ---
 
@@ -23,8 +23,8 @@ Linux software installation is often fragmented across multiple package managers
 
 - **Unified Registry Search:** Query **Pacman**, **AUR (Yay)**, **Flatpak (Flathub)**, **Snapcraft**, and **Docker Hub** simultaneously.
 - **Pure OS Fallback:** Full offline search capability using native system binaries (`pacman -Ss`, `flatpak search`, `yay -Ss`) without requiring external API keys.
-- **Security Audit Scoring:** Automated package safety verification displaying registry verification tiers (Arch Official 95%, Flathub 88%, AUR Community 75%).
-- **Command Injection Guard:** Strict regex-based input sanitization blocking command injection risks (`;&|` operators) prior to `pkexec` / `sudo` execution.
+- **Reported Package Provenance:** Shows the reported package registry and identifier. Search does not perform an independent package, signature, or command safety audit; scores, ratings and download counts remain unknown without evidence.
+- **Command Syntax Filter:** Rejects selected shell metacharacters before native install validation; passing the filter does not prove a package or command is safe.
 - **Real-Time Telemetry:** Terminal viewer streaming live stdout output during package installation.
 - **Optional Intent Intelligence:** Optional LiteLLM/Groq integration for natural language intent queries (e.g. *"lightweight terminal file manager with vim bindings"*).
 
@@ -32,13 +32,13 @@ Linux software installation is often fragmented across multiple package managers
 
 ## Universal Registry Support
 
-| Registry Source | Driver | Package Resolution | Security Verification |
+| Registry Source | Driver | Package Resolution | Registry provenance (reported) |
 | :--- | :--- | :--- | :--- |
-| **Arch / Pacman** | Native `pacman` | Official Repositories | GPG Verified (95%) |
-| **Arch / AUR** | Native `yay` / `paru` | User Repository Builds | Community Scanned (75%) |
-| **Flatpak** | Native `flatpak` | Flathub Remotes | Sandbox Verified (88%) |
-| **Snapcraft** | Native `snap` | Canonical Snap Store | Strict Confinement (85%) |
-| **Docker Hub** | Native `docker` | Container Images | Official Image Check (90%) |
+| **Arch / Pacman** | Native `pacman` | Official Repositories | Not independently audited |
+| **Arch / AUR** | Native `yay` / `paru` | User Repository Builds | Not independently audited |
+| **Flatpak** | Native `flatpak` | Flathub Remotes | Not independently audited |
+| **Snapcraft** | Native `snap` | Canonical Snap Store | Not independently audited |
+| **Docker Hub** | Native `docker` | Container Images | Not independently audited |
 
 ---
 

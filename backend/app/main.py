@@ -535,11 +535,16 @@ def validate_command_safety(cmd_str: str) -> bool:
 
 
 def normalize_app_object(app: dict) -> dict:
-    """Ensure all package objects returned by the backend have standard, non-null fields."""
+    """Normalize reported package metadata without inventing verification or metrics."""
     if not isinstance(app, dict):
         app = {}
 
-    source = str(app.get("source") or app.get("registry") or "official").lower()
+    source = "unknown"
+    # Generic trust labels do not identify a registry; use a concrete reported label.
+    for candidate in (app.get("source"), app.get("registry")):
+        if isinstance(candidate, str) and candidate.strip().lower() not in {"", "official", "verified", "unknown"}:
+            source = candidate.strip().lower()
+            break
     name = str(app.get("name") or "Unknown Package").strip()
     raw_id = str(app.get("id") or "").strip()
 
@@ -552,24 +557,6 @@ def normalize_app_object(app: dict) -> dict:
             pkg_name = raw_id or name.lower().replace(" ", "-")
 
     app_id = raw_id or f"{source}:{pkg_name}"
-
-    # Standard security scoring based on source
-    security_score = app.get("security_score")
-    if security_score is None:
-        if source in ["arch", "pacman", "official", "apt", "dnf"]:
-            security_score = 95
-        elif source in ["flatpak"]:
-            security_score = 88
-        elif source in ["aur", "yay"]:
-            security_score = 75
-        elif source in ["snap"]:
-            security_score = 80
-        elif source in ["docker"]:
-            security_score = 72
-        elif source in ["github", "custom"]:
-            security_score = 70
-        else:
-            security_score = 80
 
     description = (
         str(app.get("description") or "").strip()
@@ -599,15 +586,19 @@ def normalize_app_object(app: dict) -> dict:
         "package_name": str(pkg_name),
         "version": version,
         "icon_url": icon_url,
-        "security_score": int(security_score),
+        # Neither source labels nor caller-supplied score fields prove a security audit.
+        "security_score": None,
+        "verified": False,
+        "audit_status": "not_performed",
         "developer": str(app.get("developer") or "Community"),
         "hero_image": hero_image,
         "install_command": install_cmd,
         "category": str(
             app.get("category") or categorize_app(name, description, app_id)
         ),
-        "rating": float(app.get("rating") or 4.5),
-        "downloads": str(app.get("downloads") or "10K+"),
+        # No authenticated rating/download source is available in this workflow.
+        "rating": None,
+        "downloads": None,
         "install_tier": int(app.get("install_tier") or 1),
     }
 
@@ -624,7 +615,6 @@ def rank_apps_by_keyword(apps: list, query: str) -> list:
         pkg = str(app.get("package_name", "")).lower()
         desc = str(app.get("description", "")).lower()
         cat = str(app.get("category", "")).lower()
-        sec = int(app.get("security_score", 80))
 
         score = 0
         if name == q or pkg == q:
@@ -638,7 +628,6 @@ def rank_apps_by_keyword(apps: list, query: str) -> list:
         elif q in cat:
             score += 20
 
-        score += sec * 0.1
         return score
 
     sorted_apps = sorted(apps, key=score_app, reverse=True)
@@ -703,9 +692,6 @@ def get_flatpak_apps(search_term=None):
                             "install_command": f"flatpak install -y flathub {app_id}",
                             "source": "flatpak",
                             "registry": "flatpak",
-                            "security_score": 88,
-                            "rating": 4.8,
-                            "downloads": "1M+",
                         }
                     )
                 )
@@ -776,7 +762,6 @@ def get_pacman_apps(search_term=None):
                                 "install_command": f"pkexec pacman -S --noconfirm {name}",
                                 "source": "pacman",
                                 "registry": "pacman",
-                                "security_score": 95,
                             }
                         )
                     )
@@ -814,7 +799,6 @@ def get_pacman_apps(search_term=None):
                                 "install_command": f"pkexec pacman -S --noconfirm {name}",
                                 "source": "pacman",
                                 "registry": "pacman",
-                                "security_score": 95,
                             }
                         )
                     )
@@ -874,7 +858,6 @@ def get_yay_apps(search_term=None):
                             "install_command": f"yay -S --noconfirm {name}",
                             "source": "aur",
                             "registry": "aur",
-                            "security_score": 75,
                         }
                     )
                 )
@@ -917,7 +900,6 @@ def get_popular_aur_apps():
                     "install_command": f"yay -S --noconfirm {app_info['name']}",
                     "source": "aur",
                     "registry": "aur",
-                    "security_score": 75,
                 }
             )
         )
@@ -967,7 +949,6 @@ def get_docker_apps(search_term=None):
                             "install_command": f"docker run -d -p 8080:80 {img['name']}",
                             "source": "docker",
                             "registry": "docker",
-                            "security_score": 72,
                             "is_container": True,
                         }
                     )
@@ -995,7 +976,6 @@ def get_custom_build_apps(search_term=None):
             "install_command": "git clone https://github.com/neovim/neovim.git && cd neovim && make CMAKE_BUILD_TYPE=RelWithDebInfo && sudo make install",
             "source": "github",
             "registry": "github",
-            "security_score": 70,
         },
         {
             "id": "github:photoflare/photoflare",
@@ -1010,7 +990,6 @@ def get_custom_build_apps(search_term=None):
             "install_command": "git clone https://github.com/photoflare/photoflare.git && cd photoflare && qmake && make && sudo make install",
             "source": "github",
             "registry": "github",
-            "security_score": 70,
         },
         {
             "id": "github:pixelitor/pixelitor",
@@ -1025,7 +1004,6 @@ def get_custom_build_apps(search_term=None):
             "install_command": "git clone https://github.com/pixelitor/pixelitor.git && cd pixelitor && ./gradlew build",
             "source": "github",
             "registry": "github",
-            "security_score": 70,
         },
         {
             "id": "github:rapidraw/rapidraw",
@@ -1040,7 +1018,6 @@ def get_custom_build_apps(search_term=None):
             "install_command": "git clone https://github.com/rapidraw/rapidraw.git && cd rapidraw && cmake . && make && sudo make install",
             "source": "github",
             "registry": "github",
-            "security_score": 70,
         },
     ]
 
@@ -1522,7 +1499,7 @@ def get_categories():
 @app.route("/api/app-details", methods=["GET", "POST"])
 @app.route("/api/v1/app-details", methods=["GET", "POST"])
 def get_app_details():
-    """Get sanitized, normalized app details and security score analysis."""
+    """Return reported app details; no package or sandbox audit is performed."""
     auth_err = _require_auth()
     if auth_err:
         return auth_err
@@ -1533,12 +1510,13 @@ def get_app_details():
 
     assets = get_app_assets(app_id, name)
     raw_app = {
-        "id": app_id or f"arch:{name}",
+        "id": app_id or f"unknown:{name}",
         "name": name,
         "description": data.get("description", f"{name} application package for Linux."),
         "icon_url": assets.get("icon"),
         "hero_image": assets.get("hero"),
-        "source": data.get("source") or data.get("registry") or "official",
+        "source": data.get("source"),
+        "registry": data.get("registry"),
         "category": categorize_app(name, "", app_id),
     }
     normalized = normalize_app_object(raw_app)
@@ -1547,9 +1525,10 @@ def get_app_details():
         {
             "app": normalized,
             "security_audit": {
-                "security_score": normalized["security_score"],
-                "verified": normalized["security_score"] >= 80,
-                "sandbox_level": "Bubblewrap Sandbox" if normalized["registry"] == "flatpak" else "System Native",
+                "security_score": None,
+                "verified": False,
+                "audit_status": "not_performed",
+                "sandbox_level": None,
             },
         }
     )
@@ -1576,7 +1555,7 @@ def install_app_endpoint():
         "id": app_id,
         "name": pkg_name,
         "install_command": install_command,
-        "source": data.get("registry") or data.get("source") or "official",
+        "source": data.get("registry") or data.get("source") or "unknown",
     }
     normalized = normalize_app_object(raw_app)
 
@@ -1586,7 +1565,7 @@ def install_app_endpoint():
             "app_id": app_id,
             "install_command": install_command,
             "app": normalized,
-            "message": "Command sanitized and cleared for execution.",
+            "message": "Command syntax filter passed; package provenance and safety were not verified.",
         }
     )
 
@@ -1813,7 +1792,7 @@ def get_storage_info():
 
 @app.route("/api/v1/featured", methods=["GET"])
 def get_featured_collections():
-    """Return trending, spotlight, and category-specific apps based on OS."""
+    """Return curated package suggestions (not measured popularity or verification)."""
     target_os = request.args.get("os", "linux").lower()
 
     def get_cmd(app_id, linux_cmd, win_id=None, mac_id=None):
@@ -1835,10 +1814,7 @@ def get_featured_collections():
             "install_command": get_cmd(
                 "vlc", "flatpak install flathub org.videolan.VLC", "VideoLAN.VLC", "vlc"
             ),
-            "source": "Official",
             "install_tier": 1,
-            "rating": 4.9,
-            "downloads": "50M+",
         },
         {
             "id": "org.mozilla.firefox",
@@ -1854,10 +1830,7 @@ def get_featured_collections():
                 "Mozilla.Firefox",
                 "firefox",
             ),
-            "source": "Official",
             "install_tier": 1,
-            "rating": 4.7,
-            "downloads": "100M+",
         },
         {
             "id": "com.visualstudio.code",
@@ -1873,10 +1846,7 @@ def get_featured_collections():
                 "Microsoft.VisualStudioCode",
                 "visual-studio-code",
             ),
-            "source": "Official",
             "install_tier": 1,
-            "rating": 4.8,
-            "downloads": "25M+",
         },
     ]
 
@@ -1895,10 +1865,7 @@ def get_featured_collections():
                 "Valve.Steam",
                 "steam",
             ),
-            "source": "Official",
             "install_tier": 1,
-            "rating": 4.9,
-            "downloads": "200M+",
         },
         {
             "id": "org.supertuxkart.SuperTuxKart",
@@ -1914,10 +1881,7 @@ def get_featured_collections():
                 "STK.SuperTuxKart",
                 "supertuxkart",
             ),
-            "source": "Official",
             "install_tier": 1,
-            "rating": 4.5,
-            "downloads": "5M+",
         },
     ]
 
@@ -1936,10 +1900,7 @@ def get_featured_collections():
                 "TheDocumentFoundation.LibreOffice",
                 "libreoffice",
             ),
-            "source": "Official",
             "install_tier": 1,
-            "rating": 4.6,
-            "downloads": "80M+",
         },
         {
             "id": "md.obsidian.Obsidian",
@@ -1955,10 +1916,7 @@ def get_featured_collections():
                 "Obsidian.Obsidian",
                 "obsidian",
             ),
-            "source": "Official",
             "install_tier": 1,
-            "rating": 4.9,
-            "downloads": "2M+",
         },
     ]
 
@@ -1974,10 +1932,7 @@ def get_featured_collections():
             "install_command": get_cmd(
                 "anki", "flatpak install flathub net.ankiweb.Anki", "Anki.Anki", "anki"
             ),
-            "source": "Official",
             "install_tier": 1,
-            "rating": 4.8,
-            "downloads": "10M+",
         },
         {
             "id": "org.stellarium.Stellarium",
@@ -1993,10 +1948,7 @@ def get_featured_collections():
                 "Stellarium.Stellarium",
                 "stellarium",
             ),
-            "source": "Official",
             "install_tier": 1,
-            "rating": 4.9,
-            "downloads": "3M+",
         },
     ]
 
@@ -2049,12 +2001,19 @@ def get_featured_collections():
         },
     ]
 
+    # These hard-coded candidates are suggestions, not measured popularity or verification.
+    # Identify the proposed package source, rather than claiming it is official.
+    proposed_source = {"windows": "winget", "macos": "brew"}.get(target_os, "flatpak")
+
+    def curated(apps):
+        return [normalize_app_object({**item, "source": proposed_source}) for item in apps]
+
     return jsonify(
         {
-            "trending": trending,
-            "games": games,
-            "productivity": productivity,
-            "education": education,
+            "trending": curated(trending),
+            "games": curated(games),
+            "productivity": curated(productivity),
+            "education": curated(education),
             "spotlight": spotlight,
             "our_apps": our_apps,
         }

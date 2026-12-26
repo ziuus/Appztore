@@ -20,13 +20,8 @@ Easily toggle or isolate results from specific package sources:
 - **Snapcraft**: Snaps with canonical confinement.
 - **Docker**: Containerized applications and server utilities.
 
-### 3. Security Audit Badges
-Every package card displays a security rating and verification badge:
-- **Arch Official (95%)**: GPG-signed binary package from official maintainers.
-- **Docker Official (90%)**: Verified Docker Hub official image.
-- **Flathub (88%)**: Sandboxed flatpak with security manifest inspection.
-- **Snapcraft (85%)**: Canonical snap with confinement guarantees.
-- **AUR Community (75%)**: User-submitted PKGBUILD requiring community review.
+### 3. Reported Package Provenance
+Search cards and details show the reported registry and package identifier. A reported source or successful command syntax filter is not independent verification of package provenance, signatures, sandboxing, or command safety. The API returns `verified: false`, `audit_status: "not_performed"`, and null security score, rating and download fields when it has no evidence. Curated collections are suggestions, not measured popularity. Review the suggested package and command before choosing to install.
 
 ### 4. Real-Time Installation Telemetry
 When an installation is triggered:

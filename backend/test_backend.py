@@ -25,7 +25,7 @@ def test_command_safety_validation():
 
 
 def test_normalize_app_object():
-    """Test that all returned package objects have standard non-null fields."""
+    """Required fields remain present; unaudited metrics explicitly remain null."""
     raw_app = {
         "id": "arch:vlc",
         "name": "vlc",
@@ -56,16 +56,17 @@ def test_normalize_app_object():
 
     for field in required_fields:
         assert field in normalized
-        assert normalized[field] is not None
+        if field not in {"security_score", "rating", "downloads"}:
+            assert normalized[field] is not None
 
-    assert normalized["security_score"] == 95
+    assert_unverified_package(normalized)
     assert normalized["registry"] == "pacman"
     assert normalized["package_name"] == "vlc"
 
 
-def test_api_search_pure_os_fallback(client):
+def test_api_search_pure_os_fallback(client, synthetic_search):
     """Test /api/search and /api/v1/search fallback without LLM key."""
-    res = client.post("/api/v1/search", json={"query": "vlc", "os": "linux"})
+    res = client.post("/api/v1/search", json={"query": "Fixture", "os": "linux"})
     assert res.status_code == 200
     data = res.get_json()
     assert "results" in data
@@ -123,6 +124,8 @@ def test_api_install_endpoint(client):
     )
     assert res_valid.status_code == 200
     assert res_valid.get_json()["status"] == "validated"
+    assert "not verified" in res_valid.get_json()["message"]
+    assert_unverified_package(res_valid.get_json()["app"])
 
     # Unsafe command injection
     res_unsafe = client.post(
@@ -149,3 +152,82 @@ def test_health_endpoints(client):
         assert "cache_entries" in data
         assert "platform" in data
 
+
+
+# Search/detail metadata is not a security audit. These tests use synthetic registries
+# and never call a real package driver, model, or native installer.
+@pytest.fixture
+def synthetic_search(monkeypatch):
+    import app.main as backend
+
+    fixtures = [
+        {"id": "fixture:unknown", "name": "Fixture Editor", "description": "Synthetic", "install_command": "fixture-preview"},
+        {"id": "flatpak:fixture", "name": "Fixture Flatpak", "source": "flatpak", "security_score": 99, "rating": 4.9, "downloads": "1M+", "install_command": "fixture-preview"},
+    ]
+    monkeypatch.setattr(backend, "API_TOKEN", None)
+    monkeypatch.setattr(backend, "get_fast_apps", lambda _query: fixtures)
+    monkeypatch.setattr(backend, "get_slow_apps", lambda _query: iter([fixtures]))
+    monkeypatch.setattr(backend, "ai_complete", lambda **_: pytest.fail("no provider calls in fixture"))
+    return fixtures
+
+
+def assert_unverified_package(item):
+    assert item["security_score"] is None
+    assert item["rating"] is None
+    assert item["downloads"] is None
+    assert item["verified"] is False
+    assert item["audit_status"] == "not_performed"
+
+
+def test_search_provenance_no_fabricated_metrics(client, synthetic_search):
+    res = client.post("/api/v1/search", json={"query": "Fixture"})
+    assert res.status_code == 200
+    data = {row["id"]: row for row in res.get_json()["results"]}
+    assert data["fixture:unknown"]["source"] == "unknown"
+    assert data["flatpak:fixture"]["source"] == "flatpak"
+    for item in data.values():
+        assert_unverified_package(item)
+        assert item["install_command"] == "fixture-preview"
+
+
+def test_details_reported_source_is_not_verified(client, synthetic_search):
+    res = client.post("/api/v1/app-details", json={"app_id": "fixture:spoof", "source": "official"})
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data["app"]["source"] == "unknown"
+    assert_unverified_package(data["app"])
+    assert data["security_audit"] == {"security_score": None, "verified": False, "audit_status": "not_performed", "sandbox_level": None}
+    reported = client.post("/api/v1/app-details", json={"app_id": "fixture:reported", "source": "verified", "registry": "flatpak"}).get_json()
+    assert reported["app"]["source"] == "flatpak"
+    assert_unverified_package(reported["app"])
+
+
+def test_stream_provenance_matches_fast_results(client, synthetic_search):
+    import json
+    res = client.get("/api/v1/search/stream?query=Fixture")
+    assert res.status_code == 200
+    payloads = [json.loads(line[6:]) for line in res.get_data(as_text=True).splitlines() if line.startswith("data: ")]
+    items = next(p["results"] for p in payloads if "results" in p)
+    assert len(items) == 2
+    for item in items:
+        assert_unverified_package(item)
+
+
+def test_featured_packages_are_curated_unverified_suggestions(client):
+    for platform, source in [("linux", "flatpak"), ("windows", "winget"), ("macos", "brew")]:
+        data = client.get(f"/api/v1/featured?os={platform}").get_json()
+        assert data["trending"]
+        for group in ("trending", "games", "productivity", "education"):
+            for item in data[group]:
+                assert item["source"] == source
+                assert_unverified_package(item)
+
+
+def test_keyword_ranking_ignores_unverified_score():
+    import app.main as backend
+    a = {"id": "fixture:first", "name": "Fixture", "security_score": 1}
+    b = {"id": "fixture:second", "name": "Fixture", "security_score": 100}
+    items = backend.rank_apps_by_keyword([a, b], "fixture")
+    assert [i["id"] for i in items] == [a["id"], b["id"]]
+    for item in items:
+        assert_unverified_package(item)

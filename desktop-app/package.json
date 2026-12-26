@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "test:install-validation": "node --test tests/install-validation.test.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:package-provenance": "node --test tests/package-provenance.test.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

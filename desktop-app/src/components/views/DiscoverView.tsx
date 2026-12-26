@@ -5,18 +5,16 @@ import {
   Sparkles,
   ArrowRight,
   Gamepad2,
-  Monitor,
-  Star,
   Package,
-  ShieldCheck,
+  ShieldAlert,
   Cpu,
-  CheckCircle2,
 } from "lucide-react";
 import type { AppResult } from "../../types";
 import { CATEGORIES } from "../../constants";
 import { Card } from "../ui/card";
 import { SpotlightButton } from "../shared/SpotlightButton";
 import { useState } from "react";
+import { reportedRegistry } from "../../lib/packageProvenance";
 
 interface DiscoverViewProps {
   results: AppResult[] | null;
@@ -52,7 +50,7 @@ export const DiscoverView = ({
   const [searchTab, setSearchTab] = useState<TabFilter>("all");
 
   const filteredResults = (results || []).filter((app) => {
-    const src = (app.source || app.registry || "").toLowerCase();
+    const src = reportedRegistry(app).toLowerCase();
     if (searchTab === "all") return true;
     if (searchTab === "pacman_aur")
       return src === "pacman" || src === "arch" || src === "aur" || src === "yay";
@@ -66,7 +64,7 @@ export const DiscoverView = ({
   // Source breakdown counts
   const sourceCounts = (results || []).reduce(
     (acc, app) => {
-      const src = (app.source || app.registry || "").toLowerCase();
+      const src = reportedRegistry(app).toLowerCase();
       if (src === "pacman" || src === "arch" || src === "aur" || src === "yay")
         acc.pacman_aur += 1;
       else if (src === "flatpak") acc.flatpak += 1;
@@ -141,12 +139,11 @@ export const DiscoverView = ({
                   </span>
                 )}
                 <span className="flex items-center gap-1 font-mono text-[11px]">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                  {apiKey ? "AI + OS Search Active" : "Pure OS Search Active"}
+                  {apiKey ? "AI ranking requested" : "OS registry search"}
                 </span>
                 <span className="flex items-center gap-1 font-mono text-[11px]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#68BA7F]" />
-                  Command Safety Verified
+                  <ShieldAlert className="h-3.5 w-3.5 text-slate-400" />
+                  Package commands not audited
                 </span>
               </div>
             </div>
@@ -249,22 +246,9 @@ export const DiscoverView = ({
                           </p>
                         </div>
                         <div className="flex items-center gap-3 shrink-0">
-                          {/* Security Score Badge */}
-                          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#2E6F40]/20 border border-[#68BA7F]/30 text-[#CFFFDC]">
-                            <ShieldCheck className="h-3.5 w-3.5 text-[#68BA7F]" />
-                            <span className="text-xs font-black">
-                              {app.security_score || 95}% Verified
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10">
-                            <Star className="h-3 w-3 text-amber-400 fill-amber-400" />
-                            <span
-                              className={`text-xs font-black ${
-                                theme === "dark" ? "text-white" : "text-slate-900"
-                              }`}
-                            >
-                              {app.rating || 4.8}
-                            </span>
+                          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-slate-400">
+                            <ShieldAlert className="h-3.5 w-3.5" />
+                            <span className="text-xs font-black">Not audited</span>
                           </div>
                         </div>
                       </div>
@@ -278,7 +262,7 @@ export const DiscoverView = ({
                       <div className="mt-4 pt-4 flex items-center justify-between border-t border-white/5">
                         <div className="flex items-center gap-3 font-mono text-[10px]">
                           <span className="font-black tracking-[0.2em] text-[#68BA7F] uppercase">
-                            Registry: {app.source || app.registry}
+                            Reported registry: {reportedRegistry(app)}
                           </span>
                           {app.version && (
                             <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-slate-400">
@@ -332,7 +316,7 @@ export const DiscoverView = ({
         </div>
       )}
 
-      {/* Verified Spotlight Section */}
+      {/* Curated search suggestions */}
       {!results && featuredData?.spotlight && (
         <section
           className={`max-w-6xl mx-auto rounded-[48px] p-12 relative overflow-hidden border ${
@@ -355,7 +339,7 @@ export const DiscoverView = ({
                     : "bg-green-100 text-green-800"
                 }`}
               >
-                <Sparkles className="h-3 w-3" /> System Verified Spotlight
+                <Sparkles className="h-3 w-3" /> Explore package ideas
               </span>
               <h2 className="text-6xl font-black leading-[0.9] tracking-tighter">
                 {featuredData.spotlight.title}
@@ -376,7 +360,7 @@ export const DiscoverView = ({
                   className="px-10 h-14 text-lg"
                   onClick={() => handleSearch({ preventDefault: () => {} } as any, "vlc")}
                 >
-                  Popular Media Players
+                  Explore media players
                 </SpotlightButton>
               </div>
             </div>
@@ -397,7 +381,7 @@ export const DiscoverView = ({
                   </div>
                   <h4 className="font-black text-sm">{app.name}</h4>
                   <p className="text-[10px] font-bold text-[#68BA7F] uppercase tracking-widest">
-                    Verified Package
+                    Search suggestion
                   </p>
                 </motion.div>
               ))}
@@ -410,7 +394,7 @@ export const DiscoverView = ({
       {!results && featuredData?.trending && (
         <section className="max-w-6xl mx-auto space-y-10">
           <div className="flex justify-between items-end">
-            <h3 className="text-4xl font-black tracking-tighter">Trending Package Managers</h3>
+            <h3 className="text-4xl font-black tracking-tighter">Featured packages</h3>
             <button
               onClick={() => handleSearch({ preventDefault: () => {} } as any, "media")}
               className="text-xs font-black uppercase tracking-widest text-[#68BA7F] flex items-center gap-2 hover:gap-4 transition-all"
@@ -444,18 +428,7 @@ export const DiscoverView = ({
                     {app.description}
                   </p>
                   <div className="mt-auto pt-6 border-t border-white/5 flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className="flex items-center gap-1.5">
-                        <Star className="h-3 w-3 text-amber-400 fill-amber-400" />
-                        <span className="text-[10px] font-black">{app.rating}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Monitor className="h-3 w-3 text-slate-500" />
-                        <span className="text-[10px] font-black text-slate-500">
-                          {app.downloads}
-                        </span>
-                      </div>
-                    </div>
+                    <span className="text-[10px] text-slate-500">Reported registry: {reportedRegistry(app)}</span>
                     <span className="text-[10px] font-black text-[#68BA7F] uppercase tracking-widest">
                       {app.category}
                     </span>
@@ -472,7 +445,7 @@ export const DiscoverView = ({
         <section className="max-w-6xl mx-auto space-y-10">
           <div className="flex justify-between items-end">
             <h3 className="text-4xl font-black tracking-tighter flex items-center gap-4">
-              <Gamepad2 className="text-purple-400 h-8 w-8" /> Native Linux Games
+              <Gamepad2 className="text-purple-400 h-8 w-8" /> Featured game suggestions
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -508,18 +481,7 @@ export const DiscoverView = ({
                     {app.description}
                   </p>
                   <div className="mt-auto flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className="flex items-center gap-1.5">
-                        <Star className="h-3 w-3 text-amber-400 fill-amber-400" />
-                        <span className="text-[10px] font-black">{app.rating}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Monitor className="h-3 w-3 text-slate-500" />
-                        <span className="text-[10px] font-black text-slate-500">
-                          {app.downloads}
-                        </span>
-                      </div>
-                    </div>
+                    <span className="text-[10px] text-slate-500">Reported registry: {reportedRegistry(app)}</span>
                   </div>
                 </div>
               </motion.div>
